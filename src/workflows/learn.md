@@ -25,6 +25,7 @@ Classify the request as one of the modes below. If it is unclear, ask one short 
 | AUTOMATING a recurring task with AI | `{{cmd:automate}}` |
 | FRUSTRATION or motivation | `{{cmd:stoic}}` |
 | RECORDING something learned | `{{cmd:log}}` |
+| QUEST, XP, level, or streak in their own repo | `{{cmd:quest}}` |
 
 Cycle: **Attempt → Predict → Hint → Implement → Test → Explain → Review → Retrieve.**
 

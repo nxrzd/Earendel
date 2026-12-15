@@ -32,7 +32,7 @@ DESCRIPTION = (
     "coaching, retrieval practice, and a Stoic learning mode."
 )
 # Order shown in menus and the knowledge file.
-ORDER = ["learn", "hint", "debug", "autopsy", "read", "review", "test", "explore",
+ORDER = ["learn", "quest", "hint", "debug", "autopsy", "read", "review", "test", "explore",
          "arch", "explain", "retrieve", "api", "automate", "log", "stoic"]
 CUSTOM_GPT_LIMIT = 8000  # characters allowed in a Custom GPT's instructions field
 
@@ -77,9 +77,13 @@ def load() -> tuple[str, dict, str]:
     return core, flows, templates
 
 
-def render(text: str, *, cmd, ref: str, core: str) -> str:
+QUEST_SCRIPT = SRC / "tools" / "quest.py"
+
+
+def render(text: str, *, cmd, ref: str, core: str, script: str = "") -> str:
     text = text.replace("{{core}}", core)
     text = text.replace("{{ref:log-templates}}", ref)
+    text = text.replace("{{ref:quest-script}}", script)
     text = re.sub(r"`?\{\{cmd:([a-z]+)\}\}`?", lambda m: cmd(m.group(1)), text)
     leftover = re.findall(r"\{\{[^}]*\}\}", text)
     if leftover:
@@ -102,6 +106,11 @@ def demote(markdown: str) -> str:
             line = "#" + line
         out.append(line)
     return "\n".join(out)
+
+
+def copy_script(dest: Path) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_bytes(QUEST_SCRIPT.read_bytes())
 
 
 def yaml_str(s: str) -> str:
@@ -138,12 +147,15 @@ def claude_code(out: Path, core, flows, templates):
         if f["user_only"]:
             fm.append("disable-model-invocation: true")
         body = render(f["rest"], cmd=lambda n: f"`/earendel:{n}`",
-                      ref="[templates.md](templates.md)", core=core)
+                      ref="[templates.md](templates.md)", core=core,
+                      script="`quest.py`, in this skill's base directory")
         write(out / f"plugins/earendel/skills/{name}/SKILL.md",
               "---\n" + "\n".join(fm) + "\n---\n\n"
               f"# {f['title']}\n\nLearner's request: $ARGUMENTS\n\n{body}")
         if name == "log":
             write(out / "plugins/earendel/skills/log/templates.md", templates)
+        if name == "quest":
+            copy_script(out / "plugins/earendel/skills/quest/quest.py")
 
 
 BUNDLE_INTRO = """\
@@ -169,7 +181,7 @@ def bundle(out: Path, core, flows, templates):
     description = (
         "Earendel learning tutor: teaches programming and AI-assisted workflow automation "
         "through questions, predictions, and incremental hints instead of handing over answers. "
-        "Workflows: hint, debug, autopsy, read, review, test, explore, arch, explain, retrieve, "
+        "Workflows: quest, hint, debug, autopsy, read, review, test, explore, arch, explain, retrieve, "
         "api, automate, log, stoic. Use when the user invokes Earendel or one of these workflows "
         "by name, or explicitly asks to be tutored, quizzed, or given hints rather than answers. "
         "Do not use for ordinary requests to write code or do a task."
@@ -186,9 +198,11 @@ def bundle(out: Path, core, flows, templates):
             continue
         f = flows[name]
         body = render(f["rest"], cmd=lambda n: f"`{n}`",
-                      ref="[log-templates.md](log-templates.md)", core=core)
+                      ref="[log-templates.md](log-templates.md)", core=core,
+                      script="`scripts/quest.py` in the Earendel skill folder")
         write(base / f"references/{name}.md", f"# {f['title']}\n\n{body}")
     write(base / "references/log-templates.md", templates)
+    copy_script(base / "scripts/quest.py")
     write(base / "agents/openai.yaml",
           "interface:\n"
           "  display_name: \"Earendel\"\n"
@@ -224,7 +238,8 @@ def gemini(out: Path, core, flows, templates):
     for name in ORDER:
         f = flows[name]
         body = render(f["rest"], cmd=lambda n: f"`/earendel:{n}`",
-                      ref="the templates at the end of this prompt", core=core)
+                      ref="the templates at the end of this prompt", core=core,
+                      script="`skills/earendel/scripts/quest.py` in the Earendel extension folder")
         prompt = f"# {f['title']}\n\nLearner's request: {{{{args}}}}\n\n{body}"
         if name != "learn":
             prompt = f"# Earendel\n\n{core}\n\n---\n\n{prompt}"
@@ -263,7 +278,7 @@ def chat(out: Path, core, flows, templates):
             continue
         f = flows[name]
         body = render(f["rest"], cmd=cmd, ref="the Log templates section at the end",
-                      core=core)
+                      core=core, script="not available in a chat app")
         body = demote(body)
         parts.append(f"## `{name}` — {f['title']}\n\n{body}")
     tmpl = demote(templates.split("\n", 1)[1].strip())

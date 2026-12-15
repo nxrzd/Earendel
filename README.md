@@ -85,6 +85,7 @@ The same two files also work in a **Claude Project**.
 | Workflow | Purpose |
 | --- | --- |
 | `learn` | Identify the learning task and choose a suitable workflow. |
+| `quest` | Turn real TODOs, issues, and failing tests in your project into quests; earn XP only for code you write. *(Earendel addition)* |
 | `hint` | Provide incremental help after an attempt and prediction. |
 | `debug` | Diagnose problems through hypotheses and small experiments. |
 | `autopsy` | Reflect on meaningful fixed bugs and identify prevention habits. |
@@ -101,6 +102,28 @@ The same two files also work in a **Claude Project**.
 | `stoic` | Stoic learning mode for frustration and setbacks. *(Earendel addition)* |
 
 The first twelve are inherited from Manware. `explain` is teach-back; an ordinary “explain X” request is answered normally.
+
+## Quests (`quest`)
+
+Your own repo is the game board. `quest` scans the project for `TODO`/`FIXME` markers and open GitHub issues, offers three real tasks, and keeps score while you do them yourself:
+
+| Difficulty | XP | | Hint level used | XP kept |
+| --- | --- | --- | --- | --- |
+| Easy | 50 | | 0–1 | 100% |
+| Normal | 100 | | 2–3 | 75% |
+| Hard | 200 | | 4–5 | 50% |
+| Boss (tests first) | 400 | | 6 / "ship this" | 0% (AI-assisted) |
+
+Bonuses: committed prediction +10%, attempt before the first hint +10%, test-first +20%, teach-back +20%. Levels, a daily streak, and **Hands-on %** (lines you wrote vs. lines from commits with an AI co-author trailer or `[ai]` in the subject, last 30 days) round it out.
+
+The scorekeeper is a dependency-free script, `quest.py`, shipped with the skill. Score lives in `learning/xp.json` in each repo, and every finished quest is also appended to `~/.earendel/history.jsonl` for a cross-project scoreboard. You can run it yourself too:
+
+```bash
+python3 path/to/quest.py scan        # list quest candidates
+python3 path/to/quest.py stats       # level, XP, streak, Hands-on %
+```
+
+flowscope's Predict mode scores "trace rounds" (guess the data flow before it plays) into the same XP.
 
 ## Workflow coaching (`automate`)
 
@@ -166,6 +189,7 @@ python3 build.py --check  # fail if generated files are stale
 | `src/core.md` | Core rules shared by every package |
 | `src/workflows/*.md` | One file per workflow; `{{cmd:name}}` becomes the right command syntax for each tool |
 | `src/templates/log-templates.md` | Learning-log templates |
+| `src/tools/quest.py` | Quest scorekeeper, copied into the Claude Code plugin and the skill bundle |
 | `plugins/earendel/` + `.claude-plugin/marketplace.json` | *Generated* — Claude Code plugin |
 | `skills/earendel/` | *Generated* — Agent Skills bundle (Claude app, Codex, ChatGPT desktop, Gemini) |
 | `commands/earendel/` + `gemini-extension.json` | *Generated* — Gemini CLI extension |
